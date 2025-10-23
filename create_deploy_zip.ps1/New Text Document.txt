@@ -1,0 +1,79 @@
+# Script to create a ready-to-upload GitHub Pages / Netlify folder
+$deployFolder = "C:\TitanTek_Deploy"
+$indexPath = Join-Path $deployFolder "index.html"
+
+# Create folder
+if (-Not (Test-Path $deployFolder)) { New-Item -ItemType Directory -Path $deployFolder | Out-Null }
+
+# Base64 placeholder for offline product images
+$placeholder = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAAA..." # truncated
+
+# Generate fully inlined index.html
+$indexContent = @"
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>TitanTek Global Dashboard</title>
+<style>
+body { font-family: Arial, sans-serif; background:#121212; color:#fff; margin:0; padding:0; }
+header { background:#1f1f1f; padding:1rem; text-align:center; font-size:2rem; font-weight:bold; color:#0af; }
+.container { display:flex; flex-wrap:wrap; justify-content:center; padding:1rem; }
+.card { background:#1e1e1e; border-radius:10px; margin:0.5rem; padding:1rem; width:200px; transition:0.3s; box-shadow:0 0 10px rgba(0,0,0,0.5);}
+.card:hover { transform:scale(1.05); box-shadow:0 0 20px #0af; }
+.card img { width:100%; border-radius:5px; }
+.card h3 { font-size:1.1rem; margin:0.5rem 0; }
+.card p { margin:0.3rem 0; font-size:0.9rem; }
+.search-bar { margin:1rem; text-align:center; }
+.search-bar input { padding:0.5rem; width:80%; border-radius:5px; border:none; font-size:1rem; }
+</style>
+</head>
+<body>
+<header>TitanTek Global</header>
+<div class='search-bar'>
+<input type='text' id='searchInput' placeholder='Search products...'>
+</div>
+<div class='container' id='productContainer'></div>
+<script>
+const placeholder = '$placeholder';
+const products = [
+"@
+
+# 200 products
+for ($i=1; $i -le 200; $i++) {
+    $price = "$" + ($i*5) + ".00"
+    $indexContent += "{`"name`": `"Product $i`", `"price`": `"$price`", `"category`": `"Top Seller`", `"image`": `"$placeholder`"},`n"
+}
+
+$indexContent += @"
+];
+const container = document.getElementById('productContainer');
+function renderProducts(items) {
+    container.innerHTML = '';
+    items.forEach(p => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `<img src="${p.image}" alt="${p.name}"><h3>${p.name}</h3><p>Price: ${p.price}</p><p>Category: ${p.category}</p>`;
+        container.appendChild(card);
+    });
+}
+renderProducts(products);
+document.getElementById('searchInput').addEventListener('input', e => {
+    const term = e.target.value.toLowerCase();
+    renderProducts(products.filter(p => p.name.toLowerCase().includes(term)));
+});
+</script>
+</body>
+</html>
+"@
+
+# Save index.html
+Set-Content -Path $indexPath -Value $indexContent -Encoding UTF8
+
+# Create ZIP
+$zipPath = "C:\TitanTek_Global_Ready.zip"
+if (Test-Path $zipPath) { Remove-Item $zipPath }
+Compress-Archive -Path "$deployFolder\*" -DestinationPath $zipPath
+
+Write-Host "✅ ZIP created at $zipPath"
